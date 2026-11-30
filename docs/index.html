@@ -148,7 +148,7 @@ async function films(a, p){
   const liste = lots.flat().sort((x, y) => y[2] - x[2]).slice(0, 8);
   if (st.partenaire !== (st.mode === "orig" ? p : a)) return;
   box.innerHTML = `<p>Films les plus populaires sur TMDB, attache ${esc(nom(a))}, avec ${esc(nom(p))} :</p>` +
-    (liste.length ? "<ol>" + liste.map(([id, titre, pop, an]) => `<li><a href="https://www.themoviedb.org/movie/${Number(id) | 0}" target="_blank" rel="noopener">${esc(titre)}</a> <span style="color:var(--mute)">(${esc(an)})</span></li>`).join("") + "</ol>" : "<p>Aucun film.</p>");
+    (liste.length ? "<ol>" + liste.map(([id, titre, pop, an]) => `<li><a href="https://www.themoviedb.org/movie/${Number(id) | 0}" target="_blank" rel="noopener">${esc(titre)}</a> <span style="color:var(--mute)">(${esc(an)})</span></li>`).join("") + "</ol>" : `<p>${esc(st.meta && st.meta.films_par_flux ? "Liste disponible seulement pour les principaux flux (" + st.meta.films_par_flux + ")." : "Aucun film.")}</p>`);
 }
 
 /* ---------- carte ---------- */
@@ -276,7 +276,7 @@ Promise.all([fetch("geo.json").then(r => r.json()), fetch("data/flux.json").then
   const codes = Object.keys(g.c).filter(c => g.n[c]).sort((a,b) => g.n[a].localeCompare(g.n[b], "fr"));
   $("pays").insertAdjacentHTML("beforeend", codes.map(c => `<option value="${c}">${esc(g.n[c])}</option>`).join(""));
   if (!j) { alerte("Les données ne sont pas encore là : lancez <code>python export_carte.py</code> puis publiez le dossier <code>docs/data</code>."); dessiner(); return; }
-  st.data = decoder(j);
+  st.data = decoder(j); st.meta = j.meta || {};
   const m = j.meta || {}, complet = !/\.tmdb$/.test(m.source || "");
   $("fraicheur").textContent = `Données exportées le ${new Date(m.export).toLocaleDateString("fr-FR")}`;
   $("bases").innerHTML = complet

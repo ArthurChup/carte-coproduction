@@ -4,6 +4,10 @@ Carte interactive : pour chaque pays et chaque année de 2000 à 2025, quels pay
 
 La page est **statique** : elle lit des fichiers JSON exportés une fois depuis BigQuery. Aucune clé, aucun accès BigQuery n'est nécessaire pour la consulter.
 
+## Données actuellement en ligne
+
+Base `tmdb` (films 2000-2025 ayant au moins 50 votes TMDB), exportée le 30/11/2026 : 24 673 films rattachés à un pays, 4 149 flux pays → pays. La liste de films n'est donnée que pour les 8 principaux flux de chaque année (3 films chacun). Les chiffres ont été contrôlés année par année contre BigQuery. La base complète (`tmdb_complet`, avec pays d'origine et listes de films pour tous les flux) remplacera ces données via `export_carte.py`.
+
 ## Contenu
 
 ```
