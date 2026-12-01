@@ -14,15 +14,17 @@ La page est **statique** : elle lit des fichiers JSON exportés une fois depuis 
 ## Contenu
 
 ```
-export_carte.py      exporte les données depuis BigQuery vers docs/data/ (lecture seule)
-docs/index.html      la page
+sql/carte_coproduction.sql  crée les tables de référence dans BigQuery (dataset carte_coproduction)
+export_carte.py             lit ces tables et écrit les fichiers de docs/data/
+docs/index.html             la page
 docs/geo.json        le fond de carte (Natural Earth 110m, noms des pays en français)
 docs/data/           créé par export_carte.py : meta.json, pays.json, flux.json, films/<année>.json
 ```
 
 ## Mettre à jour les données
 
-Depuis la racine du dépôt, avec `gcloud auth application-default login` déjà fait :
+1. Si `tmdb_complet` a été rechargée, relancer `sql/carte_coproduction.sql` dans BigQuery. Il recrée les tables `films`, `liens` et `pays_annee` du dataset `carte_coproduction`, sans rien écrire dans `tmdb_complet`.
+2. Depuis la racine du dépôt, avec `gcloud auth application-default login` déjà fait :
 
 ```
 pip install google-cloud-bigquery
@@ -32,7 +34,7 @@ git commit -m "Mise à jour des données"
 git push
 ```
 
-Le script ne fait que **lire** BigQuery (`tmdb_complet.t_films`, `tmdb_complet.films_details`, `tmdb.pays_noms`). Il ne crée ni ne modifie aucune table. Tous les calculs sont faits en Python.
+Toutes les règles sont dans le SQL : le script Python ne fait que lire les trois tables et les écrire en JSON. Il vérifie aussi que les fichiers retrouvent les totaux de BigQuery. Les tables peuvent servir telles quelles dans Looker Studio.
 
 Pour tester sur votre poste : `cd docs && python -m http.server 8000`, puis ouvrir http://localhost:8000. Ouvrir directement `index.html` ne marche pas, car le navigateur bloque alors la lecture des fichiers JSON.
 
@@ -68,7 +70,7 @@ Pour tester sur votre poste : `cd docs && python -m http.server 8000`, puis ouvr
 
 ## Totaux de contrôle (BigQuery, 01/12/2026)
 
-L'export doit retrouver ces valeurs (`docs/data/meta.json`, rubrique `controle`) :
+Valeurs vérifiées sur les tables du dataset `carte_coproduction`. L'export doit les retrouver (`docs/data/meta.json`, rubrique `controle`) :
 
 | Contrôle | Valeur |
 |---|---|

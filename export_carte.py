@@ -1,38 +1,27 @@
 """
 Export des données de la carte des coproductions vers des fichiers JSON statiques (GitHub Pages).
 
-Le script ne fait que LIRE BigQuery (tmdb_complet.t_films, tmdb_complet.films_details, tmdb.pays_noms) :
-il ne crée ni ne modifie aucune table. Tous les calculs sont faits ici, en Python.
+Les règles sont dans BigQuery, dataset `carte_coproduction` (voir sql/carte_coproduction.sql) :
+  - films      : un film par ligne, pays d'origine retenus et pays de production ;
+  - liens      : un lien par film, pays producteur -> pays d'origine ;
+  - pays_annee : compteurs par pays et par année (films distincts).
+Ce script ne fait que LIRE ces tables et les écrire en JSON. Il ne modifie rien dans BigQuery.
 
 Fichiers créés dans docs/data/ :
-  - meta.json          : source, date, périmètre, règles, totaux de contrôle
-  - pays.json          : pour chaque année et chaque pays, les compteurs (films distincts)
-  - flux.json          : pour chaque année, les couples pays producteur -> pays d'origine
-  - films/<année>.json : la liste des films concernés par au moins un lien, avec leurs pays
+  - meta.json          : source, date, périmètre, totaux de contrôle
+  - pays.json          : {année: {pays: [films d'origine, dont production connue,
+                                      dont avec coproducteur étranger, films étrangers coproduits]}}
+  - flux.json          : {année: [[producteur, origine, films, dont films binationaux], ...]}
+  - films/<année>.json : [[id TMDB, titre, [pays d'origine], [pays de production], votes IMDb], ...]
+                         (films ayant au moins un lien, du plus voté au moins voté)
 
 Prérequis :
   pip install google-cloud-bigquery
   gcloud auth application-default login
 
 Lancement, depuis la racine du dépôt :
-  python export_carte.py
-
-MÉTHODE (détaillée dans docs/index.html, rubrique « Méthode et limites ») :
-  Périmètre : longs métrages (IMDb « movie », au moins 60 min) sortis de 2000 à 2025, au moins 10 votes IMDb.
-  Pays d'origine d'un film : les pays d'origine TMDB (repris d'IMDb), nettoyés, et
-    limités à ceux qui sont aussi pays de production quand il y en a (on écarte ainsi les pays de tournage :
-    Source Code est américain, pas canadien) ; sans pays d'origine, l'unique pays de production ;
-    sinon le film est « indéterminé » et écarté.
-  Comptage entier : un film franco-belge est un film français ET un film belge (comme une copublication
-    scientifique compte pour chacun des pays de ses auteurs). On ne choisit jamais un pays « principal ».
-  Producteur : pays d'une société de production du film (pays de production TMDB).
-  Lien Y -> X : film d'origine X dont Y est pays de production, Y différent de X.
-    - « coproducteurs étrangers des films de X » : tous les liens Y -> X ;
-    - « films étrangers coproduits par Y » : seulement les films dont Y n'est PAS pays d'origine.
-  Nettoyage : codes inconnus écartés ; codes de langue pris pour des pays écartés (même règle que
-    scripts/pays.sql du projet) ; Irlande du Nord (XI) comptée avec le Royaume-Uni ; États disparus
-    (Yougoslavie, Serbie-et-Monténégro…) gardés tels quels.
-  Tous les compteurs sont des nombres de FILMS DISTINCTS.
+  1. si tmdb_complet a été rechargée : relancer sql/carte_coproduction.sql dans BigQuery
+  2. python export_carte.py
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
@@ -46,123 +35,86 @@ from pathlib import Path
 from google.cloud import bigquery
 
 PROJET = "arthur-data-bootcamp"
+DS = f"`{PROJET}.carte_coproduction`"
 SORTIE = Path("docs/data")
-VOTES_IMDB_MIN = 10
 
-# Codes de pays valides mais égaux au code de langue du film, presque jamais justes (voir scripts/pays.sql)
-SUSPECTS = ["KM", "MY", "NE", "AS", "BO", "AM", "PS", "GU", "LB", "GA", "LA", "GN", "BM", "CY", "ST", "SM",
-            "BA", "SA", "DZ", "CR", "SN", "BI", "UG", "SG", "SS", "SC", "CA", "TW", "TN", "LI", "AR", "IE", "SD"]
+Q_PAYS = f"""-- pays_annee
+SELECT annee, pays, films_origine, films_production_connue, films_avec_coproducteur_etranger, films_etrangers_coproduits
+FROM {DS}.pays_annee ORDER BY annee, pays"""
 
-REQUETE = f"""
-WITH v AS (SELECT ARRAY_AGG(code) codes FROM `{PROJET}.tmdb.pays_noms`)
-SELECT t.film_id, t.titre, t.titre_original, t.annee, t.votes_imdb, t.note_imdb,
-  ARRAY(SELECT IF(c = 'XI', 'GB', c) x FROM UNNEST(d.pays_origine) c WITH OFFSET k
-        WHERE c IN UNNEST(v.codes)
-          AND NOT (LOWER(c) = IFNULL(t.langue_originale, '') AND c IN UNNEST(@suspects))
-        GROUP BY x ORDER BY MIN(k)) AS origine,
-  ARRAY(SELECT IF(c = 'XI', 'GB', c) x FROM UNNEST(d.pays_production) c WITH OFFSET k
-        WHERE c IN UNNEST(v.codes)
-        GROUP BY x ORDER BY MIN(k)) AS production
-FROM `{PROJET}.tmdb_complet.t_films` t
-JOIN `{PROJET}.tmdb_complet.films_details` d ON d.id = t.film_id
-CROSS JOIN v
-WHERE t.long_metrage AND t.votes_imdb >= {VOTES_IMDB_MIN}
-"""
+Q_FLUX = f"""-- flux
+SELECT annee, producteur, origine, COUNT(*) AS n, COUNTIF(producteur_aussi_origine) AS nb
+FROM {DS}.liens GROUP BY 1, 2, 3 ORDER BY annee, n DESC, producteur, origine"""
+
+Q_FILMS = f"""-- films
+SELECT f.film_id, f.titre, f.annee, f.origine, f.production, f.votes_imdb
+FROM {DS}.films f
+WHERE f.film_id IN (SELECT film_id FROM {DS}.liens)
+ORDER BY f.annee, f.votes_imdb DESC, f.film_id"""
+
+Q_CONTROLE = f"""-- controle
+SELECT
+  (SELECT COUNT(*) FROM {DS}.films) AS perimetre,
+  (SELECT COUNTIF(ARRAY_LENGTH(origine) = 0) FROM {DS}.films) AS indetermines,
+  (SELECT COUNTIF(ARRAY_LENGTH(origine) >= 2) FROM {DS}.films) AS films_binationaux_ou_plus,
+  (SELECT COUNT(*) FROM {DS}.liens) AS liens,
+  (SELECT COUNT(DISTINCT film_id) FROM {DS}.liens) AS films_avec_au_moins_un_lien"""
 
 
-def pays_d_origine(origine, production):
-    """Pays d'origine retenus : origine ∩ production si non vide, sinon origine, sinon l'unique pays de production."""
-    commun = [x for x in origine if x in production]
-    if commun:
-        return commun
-    if origine:
-        return list(origine)
-    if len(production) == 1:
-        return list(production)
-    return []
+def somme_ponderee(flux):
+    """Somme de contrôle : chaque lien pondéré par les lettres de ses deux pays (même calcul qu'en SQL)."""
+    return sum(n * (ord(y[0]) * 1009 + ord(y[1]) * 101 + ord(x[0]) * 11 + ord(x[1]))
+               for liste in flux.values() for y, x, n, _ in liste)
 
 
 def main():
     client = bigquery.Client(project=PROJET)
-    cfg = bigquery.QueryJobConfig(query_parameters=[bigquery.ArrayQueryParameter("suspects", "STRING", SUSPECTS)])
-    lignes = client.query(REQUETE, job_config=cfg).result()
+    lire = lambda q: list(client.query(q).result())
 
-    # compteurs[année][pays] = [films d'origine, dont production connue, dont avec coproducteur étranger,
-    #                           films étrangers coproduits par ce pays]
-    compteurs = defaultdict(lambda: defaultdict(lambda: [0, 0, 0, 0]))
-    # liens[année][(producteur, origine)] = [films, dont films où le producteur est aussi pays d'origine]
-    liens = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    pays = defaultdict(dict)
+    for r in lire(Q_PAYS):
+        pays[str(r.annee)][r.pays] = [r.films_origine, r.films_production_connue,
+                                      r.films_avec_coproducteur_etranger, r.films_etrangers_coproduits]
+    flux = defaultdict(list)
+    for r in lire(Q_FLUX):
+        flux[str(r.annee)].append([r.producteur, r.origine, r.n, r.nb])
     films = defaultdict(list)
-    perimetre = indetermines = binationaux = 0
+    for r in lire(Q_FILMS):
+        films[str(r.annee)].append([r.film_id, r.titre, list(r.origine), list(r.production), r.votes_imdb])
+    c = lire(Q_CONTROLE)[0]
 
-    for r in lignes:
-        perimetre += 1
-        prod = list(r.production)
-        orig = pays_d_origine(list(r.origine), prod)
-        if not orig:
-            indetermines += 1
-            continue
-        an = r.annee
-        binationaux += len(orig) >= 2
-        for x in orig:
-            c = compteurs[an][x]
-            c[0] += 1
-            c[1] += bool(prod)
-            c[2] += any(y != x for y in prod)
-        for y in prod:
-            if y not in orig:
-                compteurs[an][y][3] += 1
-        a_un_lien = False
-        for x in orig:
-            for y in prod:
-                if y != x:
-                    l = liens[an][(y, x)]
-                    l[0] += 1
-                    l[1] += y in orig
-                    a_un_lien = True
-        if a_un_lien:
-            titre = r.titre or r.titre_original
-            films[an].append([r.film_id, titre, orig, prod, r.votes_imdb])
+    controle = {k: c[k] for k in ("perimetre", "indetermines", "films_binationaux_ou_plus", "liens",
+                                  "films_avec_au_moins_un_lien")}
+    controle["films_rattaches"] = controle["perimetre"] - controle["indetermines"]
+    controle["somme_ponderee_liens"] = somme_ponderee(flux)
+    # Vérifications de cohérence entre les fichiers et BigQuery
+    assert sum(r[2] for l in flux.values() for r in l) == controle["liens"], "liens : écart avec BigQuery"
+    assert sum(len(l) for l in films.values()) == controle["films_avec_au_moins_un_lien"], "films : écart"
 
-    SORTIE.mkdir(parents=True, exist_ok=True)
-    (SORTIE / "films").mkdir(exist_ok=True)
-    annees = sorted(compteurs)
-    pays_json = {str(an): {p: v for p, v in sorted(compteurs[an].items())} for an in annees}
-    flux_json = {str(an): sorted([[y, x, n, nb] for (y, x), (n, nb) in liens[an].items()], key=lambda f: -f[2])
-                 for an in annees}
-    nb_films_liste = 0
-    for an in annees:
-        liste = sorted(films[an], key=lambda f: -(f[4] or 0))
-        nb_films_liste += len(liste)
-        with open(SORTIE / "films" / f"{an}.json", "w", encoding="utf-8") as f:
-            json.dump(liste, f, ensure_ascii=False, separators=(",", ":"))
-
-    # Totaux de contrôle, à comparer avec BigQuery
-    controle = {
-        "perimetre": perimetre,
-        "indetermines": indetermines,
-        "films_rattaches": perimetre - indetermines,
-        "films_binationaux_ou_plus": binationaux,
-        "liens": sum(l[0] for a in liens.values() for l in a.values()),
-        "films_avec_au_moins_un_lien": nb_films_liste,
-        "somme_ponderee_liens": sum(l[0] * (ord(y[0]) * 1009 + ord(y[1]) * 101 + ord(x[0]) * 11 + ord(x[1]))
-                                    for a in liens.values() for (y, x), l in a.items()),
-    }
     meta = {
-        "source": f"{PROJET}.tmdb_complet",
+        "source": f"{PROJET}.carte_coproduction (à partir de tmdb_complet)",
         "export": date.today().isoformat(),
-        "perimetre": f"longs métrages sortis de 2000 à 2025, au moins {VOTES_IMDB_MIN} votes IMDb",
+        "perimetre": "longs métrages sortis de 2000 à 2025, au moins 10 votes IMDb",
         "comptage": "entier (un film binational compte pour chacun de ses pays d'origine)",
         "controle": controle,
     }
-    for nom, contenu in (("meta.json", meta), ("pays.json", pays_json), ("flux.json", flux_json)):
-        with open(SORTIE / nom, "w", encoding="utf-8") as f:
-            json.dump(contenu, f, ensure_ascii=False, separators=(",", ":"))
+    SORTIE.mkdir(parents=True, exist_ok=True)
+    (SORTIE / "films").mkdir(exist_ok=True)
+    for vieux in (SORTIE / "films").glob("*.json"):
+        vieux.unlink()
+    ecrire = lambda chemin, contenu: chemin.write_text(json.dumps(contenu, ensure_ascii=False, separators=(",", ":")),
+                                                       encoding="utf-8")
+    ecrire(SORTIE / "meta.json", meta)
+    ecrire(SORTIE / "pays.json", dict(sorted(pays.items())))
+    ecrire(SORTIE / "flux.json", dict(sorted(flux.items())))
+    for an, liste in films.items():
+        ecrire(SORTIE / "films" / f"{an}.json", liste)
 
-    print(f"Périmètre : {perimetre} films ; {indetermines} indéterminés ; {binationaux} à plusieurs pays d'origine")
-    print(f"Liens producteur -> origine : {controle['liens']} ; films listés : {nb_films_liste}")
-    print(f"Somme de contrôle : {controle['somme_ponderee_liens']}")
-    print(f"→ {SORTIE}/ : meta.json, pays.json, flux.json, films/ ({len(annees)} années)")
+    print(f"Périmètre : {controle['perimetre']} films ; {controle['indetermines']} indéterminés ; "
+          f"{controle['films_binationaux_ou_plus']} à plusieurs pays d'origine")
+    print(f"Liens : {controle['liens']} ; films listés : {controle['films_avec_au_moins_un_lien']}")
+    print(f"Somme de contrôle : {controle['somme_ponderee_liens']} (attendu au 01/12/2026 : 4976499718)")
+    print(f"→ {SORTIE}/ : meta.json, pays.json, flux.json, films/ ({len(films)} années)")
 
 
 if __name__ == "__main__":
