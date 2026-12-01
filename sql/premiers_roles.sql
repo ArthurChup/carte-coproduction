@@ -22,7 +22,7 @@ pays AS (
 genres AS (
   SELECT film_id, genre FROM `arthur-data-bootcamp.tmdb_complet.t_films_genres`
   WHERE genre IN ('Drame','Comédie','Documentaire','Thriller','Romance','Horreur','Action','Crime','Familial',
-                  'Aventure','Mystère','Science-Fiction','Fantastique','Musique','Histoire')
+                  'Aventure','Mystère','Science-Fiction','Fantastique','Musique','Histoire','Animation')
   UNION ALL SELECT film_id, 'Tous genres' FROM b),
 agg AS (
   SELECT p.pays, gr.genre, b.annee,
