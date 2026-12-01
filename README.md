@@ -83,7 +83,7 @@ Valeurs vérifiées sur les tables du dataset `carte_coproduction`. L'export doi
 
 ## Autre page : les femmes en premier rôle
 
-`docs/premiers-roles/index.html` : part des longs métrages dont le premier nom au générique est une femme, de 2000 à 2025, par pays d'origine (15 pays et l'ensemble des films) et par genre (les 15 genres les plus fréquents). On peut choisir jusqu'à 8 pays, filtrer par genre et passer de la moyenne sur 3 ans aux valeurs annuelles.
+`docs/premiers-roles/index.html` : part des longs métrages dont le premier nom au générique est une femme, de 2000 à 2025, par pays d'origine (15 pays et l'ensemble des films) et par genre (les 15 genres les plus fréquents, plus l'animation). On peut choisir jusqu'à 8 pays, filtrer par genre et passer de la moyenne sur 3 ans aux valeurs annuelles.
 
 Page en ligne : https://arthurchup.github.io/carte-coproduction/premiers-roles/
 
