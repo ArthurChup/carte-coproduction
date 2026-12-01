@@ -81,6 +81,14 @@ Valeurs vérifiées sur les tables du dataset `carte_coproduction`. L'export doi
 | films_avec_au_moins_un_lien | 26 870 |
 | somme_ponderee_liens | 4 976 499 718 |
 
+## Autre page : les femmes en premier rôle
+
+`docs/premiers-roles/index.html` : part des longs métrages dont le premier nom au générique est une femme, de 2000 à 2025, par pays d'origine (15 pays et l'ensemble des films) et par genre (les 15 genres les plus fréquents). On peut choisir jusqu'à 8 pays, filtrer par genre et passer de la moyenne sur 3 ans aux valeurs annuelles.
+
+Page en ligne : https://arthurchup.github.io/carte-coproduction/premiers-roles/
+
+La page est un seul fichier : les données y sont intégrées. Elles viennent de `sql/premiers_roles.sql` (films à 10 votes IMDb ou plus). La méthode est décrite en bas de la page. Attention : cette page reprend le pays d'origine TMDB tel quel, sans la règle de la carte qui le limite aux pays de production.
+
 ## Mentions
 
 - This product uses the TMDB API but is not endorsed or certified by TMDB.
