@@ -2,8 +2,8 @@
 
 Carte interactive des coproductions internationales de films, de 2000 à 2025. Pour un pays, par exemple la France, la page répond à deux questions :
 
-1. **Films étrangers qu'il coproduit** : les films d'autres pays dont au moins une société de production est française, regroupés par pays d'origine ;
-2. **Coproducteurs étrangers de ses films** : les pays étrangers qui ont produit ou coproduit un film d'origine française.
+1. **Films étrangers produits par le pays** : les films d'autres pays dont au moins une société de production est française, regroupés par pays d'origine ;
+2. **Films du pays produits à l'étranger** : les pays étrangers qui ont produit ou coproduit un film d'origine française.
 
 Chaque vue a la liste complète des films concernés, du plus voté au moins voté sur IMDb, avec un lien vers leur fiche TMDB.
 
