@@ -3,34 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flux de coproduction</title>
-<meta name="description" content="Carte interactive : quels pays coproduisent leurs films à l’étranger, de 2000 à 2025 (données TMDB).">
+<title>Coproductions de films</title>
+<meta name="description" content="Carte interactive : quels pays coproduisent des films étrangers, et qui coproduit les films de chaque pays, de 2000 à 2025 (données TMDB et IMDb).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE  : graphique de presse, sobre, chaque chiffre vient de la base.
-   IDEA   : une salle obscure ; la carte est l'écran, les flux sont des faisceaux de projecteur.
-   PICTURE: carte du monde plein cadre, arcs du pays d'attache vers les pays coproducteurs.
+/* VOICE  : graphique de presse, sobre, chaque chiffre est un nombre de films distincts.
+   IDEA   : une salle obscure ; la carte est l'écran, les liens sont des faisceaux de projecteur.
+   PICTURE: carte du monde, faisceaux du pays producteur vers le pays d'origine du film.
    COLOUR : vert profond (salle), terres vert-de-gris, faisceaux corail, repère crème.
-   TYPE / LAYOUT : Big Shoulders pour les titres, Instrument Sans ; carte + panneau de classement, empilés sous 900px. */
+   TYPE / LAYOUT : Big Shoulders pour les titres, Instrument Sans ; carte + panneau, empilés sous 900px. */
 :root{color-scheme:dark;--bg:#0e2422;--land:#24423e;--edge:#0e2422;--ink:#eef3ee;--mute:#a9bdb7;--beam:#ff6f59;--cream:#f4e3bd;--panel:#143230;--line:#2e4f4a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-h1{font:800 clamp(30px,4.2vw,50px)/1.05 "Big Shoulders Display",sans-serif;margin:0 0 8px;text-wrap:balance;max-width:24ch}
+h1{font:800 clamp(28px,4vw,48px)/1.05 "Big Shoulders Display",sans-serif;margin:0 0 8px;text-wrap:balance;max-width:28ch}
 .sub{color:var(--mute);margin:0;max-width:72ch}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:22px;padding:3px}
 .seg button{all:unset;cursor:pointer;padding:9px 14px;border-radius:999px;font-size:15px;min-height:26px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--cream);color:#14211f;font-weight:600}
 .seg button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,li button:focus-visible{outline:2px solid var(--beam);outline-offset:2px}
-.btn{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:15px}
+.btn{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:15px;text-align:center}
 .yr{display:flex;align-items:center;gap:10px;flex:1 1 280px}
 .yr input[type=range]{flex:1;accent-color:var(--beam);height:44px}
 .yr b{font:700 28px "Big Shoulders Display";min-width:3.2ch;text-align:right}
-select{font:16px inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;min-height:44px}
-label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:15px}
-.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:24px;padding-top:0}
+select{font:16px inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;min-height:44px;max-width:100%}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:15px;min-height:44px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:24px;padding-top:0}
 .fig{position:relative;width:100%;aspect-ratio:1.9}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .land{fill:var(--land);stroke:var(--edge);stroke-width:.5;cursor:pointer}
@@ -39,56 +39,60 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:15
 .arc.flow{stroke:var(--cream);opacity:.9;stroke-width:1.2;stroke-dasharray:3 9;animation:run 1.2s linear infinite;pointer-events:none}
 @keyframes run{to{stroke-dashoffset:-12}}
 @media(prefers-reduced-motion:reduce){.arc.flow{display:none}}
-.dot{fill:var(--cream);stroke:var(--bg);stroke-width:1}
+.dot{fill:var(--beam);fill-opacity:.85;stroke:var(--cream);stroke-width:1;cursor:pointer}
+.dot.sel{fill:var(--cream)}
 .tip{position:absolute;pointer-events:none;background:var(--cream);color:#14211f;padding:6px 10px;border-radius:6px;font-size:14px;white-space:nowrap;display:none;z-index:2}
-.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:6px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:6px}
 .side{background:var(--panel);border-radius:14px;padding:18px;align-self:start}
-.side h2{font:700 24px/1.1 "Big Shoulders Display";margin:0 0 4px}
+.side h2{font:700 22px/1.15 "Big Shoulders Display";margin:0 0 4px}
 .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .kpi div{border-top:2px solid var(--beam);padding-top:6px}
 .kpi b{display:block;font:800 30px/1 "Big Shoulders Display"}
 .kpi span{font-size:13px;color:var(--mute)}
 ol{list-style:none;margin:0;padding:0}
-li button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:6px 0;font-size:15px}
-li .bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
-li .bar i{display:block;height:100%;background:var(--beam)}
-li button[aria-pressed=true] span:first-child{color:var(--cream);font-weight:600}
-.films{margin-top:14px;font-size:14px}.films p{margin:4px 0;color:var(--mute)}
-.films li{padding:4px 0;border-bottom:1px solid var(--line)}
+#classement li button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:6px 0;font-size:15px}
+#classement .bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+#classement .bar i{display:block;height:100%;background:var(--beam)}
+#classement li button[aria-pressed=true] span:first-child{color:var(--cream);font-weight:600}
+.films{margin-top:16px;font-size:14px}.films p{margin:4px 0;color:var(--mute)}
+.films li{padding:6px 0;border-bottom:1px solid var(--line)}
 .films a{color:var(--ink);text-decoration-color:var(--beam)}
-.status{font-size:13px;color:var(--mute);margin-top:10px}
+.films small{display:block;color:var(--mute)}
+.films h3{font:700 18px "Big Shoulders Display";margin:0 0 4px}
 .alert{background:#3b1f1a;border:1px solid var(--beam);border-radius:10px;padding:12px 14px;margin-top:14px}
 .alert[hidden]{display:none}
 details{color:var(--mute);max-width:80ch}summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
+details b{color:var(--ink)}
+@media(min-width:901px){.films ol{max-height:560px;overflow:auto;padding-right:6px}}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.fig{aspect-ratio:1.5}}
 </style>
 </head>
 <body>
 <header class="band">
-  <h1 id="titre">Qui coproduit ses films à l’étranger ?</h1>
-  <p class="sub" id="soustitre">Cliquez un pays sur la carte. Chaque faisceau relie le pays d’attache d’un film à un autre de ses pays de production.</p>
+  <h1 id="titre">Qui coproduit les films de qui ?</h1>
+  <p class="sub" id="soustitre">Choisissez un pays sur la carte ou dans la liste.</p>
   <div class="ctrl">
-    <div class="seg" role="group" aria-label="Sens">
-      <button id="m-orig" aria-pressed="true">Le pays coproduit ailleurs</button>
-      <button id="m-dest" aria-pressed="false">Le pays accueille</button>
+    <div class="seg" role="group" aria-label="Question posée">
+      <button id="v-prod" aria-pressed="true">Films étrangers qu'il coproduit</button>
+      <button id="v-orig" aria-pressed="false">Coproducteurs étrangers de ses films</button>
     </div>
     <select id="pays" aria-label="Choisir un pays"><option value="">Tous les pays</option></select>
   </div>
   <div class="ctrl">
     <div class="yr"><button class="btn" id="play" aria-label="Lecture">▶</button>
-      <input type="range" id="annee" min="2000" max="2025" value="2024" aria-label="Année"><b id="anneeTxt">2024</b></div>
+      <input type="range" id="annee" min="2000" max="2025" value="2023" aria-label="Année"><b id="anneeTxt">2023</b></div>
     <label class="chk"><input type="checkbox" id="toutes"> 2000-2025 cumulés</label>
   </div>
   <div class="alert" id="alerte" hidden></div>
 </header>
 <section class="band main">
   <div>
-    <div class="fig" id="fig"><svg id="carte" role="img" aria-label="Carte des flux de coproduction"></svg><div class="tip" id="tip"></div></div>
-    <div class="legend"><span>Épaisseur du faisceau : nombre de films</span><span>Plus un pays tire vers le corail, plus il compte de films</span><span id="fraicheur"></span></div>
+    <div class="fig" id="fig"><svg id="carte" role="img" aria-label="Carte des coproductions"></svg><div class="tip" id="tip"></div></div>
+    <div class="legend"><span>Faisceau : du pays producteur vers le pays d'origine du film</span><span>Épaisseur et couleur : nombre de films</span><span>Cercles : pays trop petits pour la carte</span><span id="fraicheur"></span></div>
   </div>
   <aside class="side">
-    <h2 id="sideTitre">Premiers flux</h2>
+    <h2 id="sideTitre">Classement</h2>
     <div class="kpi" id="kpi"></div>
     <ol id="classement"></ol>
     <div class="films" id="films"></div>
@@ -97,10 +101,13 @@ details{color:var(--mute);max-width:80ch}summary{cursor:pointer;color:var(--ink)
 <section class="band">
   <details>
     <summary>Méthode et limites</summary>
-    <p><b>Pays d’attache.</b> Le pays d’origine TMDB (<code>origin_country</code>) quand il est unique ; s’il y en a plusieurs, celui qui correspond à la langue originale. Sans pays d’origine, on prend le pays de production qui correspond à la langue originale (en → États-Unis puis Royaume-Uni, Canada… ; es → Espagne puis Mexique, Argentine…), sinon le seul pays de production. Les autres films sont écartés.</p>
-    <p><b>Flux.</b> Un film compte une fois pour chaque autre pays de production ou d’origine. Un pays de production TMDB est le pays d’une société de production : c’est un signe de coproduction, pas forcément le lieu de tournage.</p>
-    <p id="bases"></p>
-    <p>Projet final de la formation Data Analyst du Wagon (Nantes, 2026). Données TMDB et IMDb rassemblées dans BigQuery puis exportées dans cette page. This product uses the TMDB API but is not endorsed or certified by TMDB. Information courtesy of IMDb (<a href="https://www.imdb.com" style="color:inherit">https://www.imdb.com</a>). Used with permission.</p>
+    <p><b>Films retenus.</b> Longs métrages (fiches IMDb de type « film », au moins 60 minutes) sortis de 2000 à 2025, ayant au moins 10 votes sur IMDb. <span id="m-perimetre"></span></p>
+    <p><b>Pays d'origine d'un film.</b> Les pays d'origine indiqués par TMDB (repris d'IMDb), limités à ceux qui sont aussi pays de production : on écarte ainsi les pays de tournage (<i>Source Code</i>, tourné au Canada, est un film américain). Sans pays d'origine, on prend l'unique pays de production ; sinon le film est écarté.</p>
+    <p><b>Comptage entier.</b> Un film qui a plusieurs pays d'origine compte pour chacun d'eux, comme une publication scientifique cosignée compte pour le pays de chaque auteur. Un film franco-belge est donc un film français et un film belge : il apparaît parmi les films français coproduits par la Belgique et parmi les films belges coproduits par la France, mais pas parmi les « films étrangers » coproduits par la France ni par la Belgique. <span id="m-bi"></span></p>
+    <p><b>Producteur.</b> Pays d'une société de production du film (pays de production TMDB). Un lien « Y coproduit un film de X » existe quand Y est pays de production d'un film d'origine X, et Y différent de X. Tous les chiffres sont des nombres de films distincts.</p>
+    <p><b>Parts.</b> La part de films ayant un coproducteur étranger est calculée sur les films dont les pays de production sont connus (environ 83 % des films retenus).</p>
+    <p><b>Limites.</b> Le seuil de 10 votes IMDb garde moins de films récents (les votes s'accumulent avec le temps) et sous-représente le Japon, la Chine, la Corée du Sud et la France, dont beaucoup de films n'ont pas de lien vers IMDb chez TMDB. Les pays de production TMDB décrivent les sociétés, pas les financements : un pays peut y figurer pour une part minime. L'Irlande du Nord est comptée avec le Royaume-Uni ; les États disparus (Yougoslavie, Serbie-et-Monténégro…) sont gardés tels quels et placés sur la carte à l'emplacement de leur successeur.</p>
+    <p>Données TMDB et IMDb rassemblées dans BigQuery puis exportées dans cette page. This product uses the TMDB API but is not endorsed or certified by TMDB. Information courtesy of IMDb (<a href="https://www.imdb.com" style="color:inherit">https://www.imdb.com</a>). Used with permission. Fond de carte : Natural Earth.</p>
   </details>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
@@ -110,180 +117,198 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n.toLocaleString("fr-FR");
 const films_ = n => fmt(n) + (n > 1 ? " films" : " film");
-const st = {mode:"orig", annee:2024, toutes:false, pays:"", partenaire:"", data:null, geo:null, films:{}};
+const pct = (a, b) => b ? Math.round(100 * a / b) + " %" : "–";
+// États disparus et territoires : placés sur la carte à l'emplacement de leur successeur
+const PLACE = {YU:"RS", CS:"RS", SU:"RU", XC:"CZ", XG:"DE", AN:"CW", ZR:"CD", BU:"MM", TP:"TL"};
+const NOMS = {ZR:"Zaïre", BU:"Birmanie", TP:"Timor oriental", CW:"Curaçao"};
+const st = {vue:"prod", annee:2023, toutes:false, pays:"", partenaire:"", meta:null, pays_:null, flux:null, geo:null, films:{}, page:1};
 let timer = null;
-const nom = c => (st.geo && st.geo.n[c]) || c;
-
+const nom = c => (st.geo && st.geo.n[c]) || NOMS[c] || c;
 function alerte(html){ const a=$("alerte"); if(!html){a.hidden=true;a.innerHTML="";return;} a.hidden=false; a.innerHTML=html; }
 
-/* ---------- données (fichiers produits par export_carte.py) ---------- */
-function decoder(j){
-  const par = {};
-  for (const [an, y] of Object.entries(j.annees)) {
-    const att = {};
-    for (const [c, [n, k, l]] of Object.entries(y.att)) att[c] = {n, c:k, l};
-    par[+an] = {att, flux: y.flux.map(([a, p, n]) => ({a, p, n})), ecartes: y.ecartes || 0};
+/* ---------- données ---------- */
+const annees = () => st.toutes ? Object.keys(st.pays_) : [String(st.annee)];
+function compteurs(){                       // pays -> [films d'origine, production connue, avec coproducteur étranger, films étrangers coproduits]
+  const t = {};
+  for (const an of annees()) for (const [p, v] of Object.entries(st.pays_[an] || {})) {
+    const x = t[p] ||= [0,0,0,0]; for (let i=0;i<4;i++) x[i] += v[i];
   }
-  return par;
+  return t;
 }
-function vue(){
-  const d = st.data; if (!d) return null;
-  if (!st.toutes) return d[st.annee] || {att:{}, flux:[], ecartes:0};
-  const att = {}, m = new Map(); let e = 0;
-  for (const y of Object.values(d)) {
-    e += y.ecartes;
-    for (const [c,o] of Object.entries(y.att)) { const t = att[c] ||= {n:0,c:0,l:0}; t.n+=o.n; t.c+=o.c; t.l+=o.l; }
-    for (const f of y.flux) { const k=f.a+f.p; m.set(k,(m.get(k)||0)+f.n); }
+function liens(){                           // [producteur, origine, films, dont binationaux]
+  const m = new Map();
+  for (const an of annees()) for (const [y, x, n, nb] of st.flux[an] || []) {
+    const k = y + x, o = m.get(k); if (o) { o[2] += n; o[3] += nb; } else m.set(k, [y, x, n, nb]);
   }
-  return {att, ecartes:e, flux:[...m].map(([k,n])=>({a:k.slice(0,2),p:k.slice(2),n})).sort((x,y)=>y.n-x.n)};
+  return [...m.values()];
+}
+// liens utiles pour la vue : « prod » = films étrangers (hors binationaux), « orig » = tous les coproducteurs étrangers
+function liensVue(){
+  return liens().map(([y, x, n, nb]) => ({y, x, n: st.vue === "prod" ? n - nb : n})).filter(l => l.n > 0).sort((a, b) => b.n - a.n);
 }
 function filmsAnnee(an){
-  return st.films[an] ||= fetch(`data/films/${an}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-}
-async function films(a, p){
-  const box = $("films"), cle = a + p;
-  box.innerHTML = `<p>Films ${esc(nom(a))} → ${esc(nom(p))}, chargement…</p>`;
-  const annees = st.toutes ? Object.keys(st.data) : [st.annee];
-  const lots = await Promise.all(annees.map(an => filmsAnnee(an).then(d => (d[cle] || []).map(f => [...f, an]))));
-  const liste = lots.flat().sort((x, y) => y[2] - x[2]).slice(0, 8);
-  if (st.partenaire !== (st.mode === "orig" ? p : a)) return;
-  box.innerHTML = `<p>Films les plus populaires sur TMDB, attache ${esc(nom(a))}, avec ${esc(nom(p))} :</p>` +
-    (liste.length ? "<ol>" + liste.map(([id, titre, pop, an]) => `<li><a href="https://www.themoviedb.org/movie/${Number(id) | 0}" target="_blank" rel="noopener">${esc(titre)}</a> <span style="color:var(--mute)">(${esc(an)})</span></li>`).join("") + "</ol>" : `<p>${esc(st.meta && st.meta.films_par_flux ? "Liste disponible seulement pour les principaux flux (" + st.meta.films_par_flux + ")." : "Aucun film.")}</p>`);
+  return st.films[an] ||= fetch(`data/films/${an}.json`).then(r => r.ok ? r.json() : []).catch(() => []);
 }
 
 /* ---------- carte ---------- */
 const svg = d3.select("#carte"), tip = $("tip");
-let proj, path;
-function coords(c){ const g = st.geo.c[c]; return g ? proj(g) : null; }
+let proj, path, avecForme = new Set();
+function coords(c){ const g = st.geo.c[PLACE[c] || c]; return g ? proj(g) : null; }
 function arc(p0, p1){
-  const [x0,y0]=p0,[x1,y1]=p1, dx=x1-x0, dy=y1-y0, d=Math.hypot(dx,dy)||1, k=.22;
+  const [x0,y0]=p0,[x1,y1]=p1, dx=x1-x0, dy=y1-y0, k=.22;
   return `M${x0},${y0} Q${(x0+x1)/2 - dy*k},${(y0+y1)/2 + dx*k} ${x1},${y1}`;
-}
-function selection(v){
-  if (!st.pays) return v.flux.slice(0, 40);
-  return v.flux.filter(f => st.mode==="orig" ? f.a===st.pays : f.p===st.pays);
 }
 function dessiner(){
   if (!st.geo) return;
   const el = $("fig"), W = el.clientWidth, H = el.clientHeight;
   proj = d3.geoNaturalEarth1().fitExtent([[6,6],[W-6,H-6]], {type:"Sphere"});
   path = d3.geoPath(proj);
-  const v = vue(), fl = v ? selection(v) : [];
-  // valeur par pays pour la teinte
-  const val = new Map();
-  if (v) {
-    if (!st.pays) for (const f of v.flux) val.set(f.a, (val.get(f.a)||0)+f.n);
-    else for (const f of fl) { const c = st.mode==="orig" ? f.p : f.a; val.set(c, f.n); }
+  svg.selectAll("*").remove();
+  svg.append("path").attr("d", path({type:"Sphere"})).attr("fill", "#12302d");
+  if (!st.pays_) { svg.append("g").selectAll("path").data(st.geo.f).join("path").attr("class","land").attr("d", d => path(d.g)); return; }
+  const C = compteurs(), L = liensVue();
+  let fl, val = new Map();
+  if (!st.pays) {
+    fl = L.slice(0, 40);
+    for (const [p, v] of Object.entries(C)) { const x = st.vue === "prod" ? v[3] : v[2]; if (x) val.set(p, x); }
+  } else if (st.vue === "prod") {
+    fl = L.filter(l => l.y === st.pays); for (const l of fl) val.set(l.x, l.n);
+  } else {
+    fl = L.filter(l => l.x === st.pays); for (const l of fl) val.set(l.y, l.n);
   }
   const max = d3.max([...val.values()]) || 1;
-  const teinte = d3.scaleSqrt().domain([0,max]).range(["#24423e","#ff6f59"]);
-  const lw = d3.scaleSqrt().domain([1, d3.max(fl, f=>f.n)||1]).range([.8, W<520?5:9]);
-  svg.selectAll("*").remove();
-  svg.append("path").attr("d", path({type:"Sphere"})).attr("fill","#12302d");
+  const teinte = d3.scaleSqrt().domain([0, max]).range(["#24423e", "#ff6f59"]);
+  const lw = d3.scaleSqrt().domain([1, d3.max(fl, f => f.n) || 1]).range([.8, W < 520 ? 5 : 9]);
   svg.append("g").selectAll("path").data(st.geo.f).join("path")
-    .attr("class", d => "land" + (d.id===st.pays ? " sel" : ""))
+    .attr("class", d => "land" + (d.id === st.pays ? " sel" : ""))
     .attr("d", d => path(d.g))
-    .style("fill", d => d.id===st.pays ? null : (val.has(d.id) ? teinte(val.get(d.id)) : null))
-    .on("mousemove", (e,d) => montrer(e, d.id, val.get(d.id)))
+    .style("fill", d => d.id === st.pays ? null : (val.has(d.id) ? teinte(val.get(d.id)) : null))
+    .on("mousemove", (e, d) => montrer(e, d.id, val.get(d.id)))
     .on("mouseleave", () => tip.style.display = "none")
-    .on("click", (e,d) => choisir(d.id === st.pays ? "" : d.id));
+    .on("click", (e, d) => choisir(d.id === st.pays ? "" : d.id));
   const g = svg.append("g");
-  for (const f of [...fl].reverse()) {
-    const p0 = coords(f.a), p1 = coords(f.p); if (!p0 || !p1) continue;
-    const d = arc(p0,p1);
-    g.append("path").attr("class","arc").attr("d", d).attr("stroke-width", lw(f.n))
-      .append("title").text(`${nom(f.a)} → ${nom(f.p)} : ${films_(f.n)}`);
-    g.append("path").attr("class","arc flow").attr("d", d);
+  for (const f of fl.slice(0, st.pays ? 30 : 40).reverse()) {
+    const p0 = coords(f.y), p1 = coords(f.x); if (!p0 || !p1) continue;
+    const d = arc(p0, p1);
+    g.append("path").attr("class", "arc").attr("d", d).attr("stroke-width", lw(f.n))
+      .append("title").text(`${nom(f.y)} coproduit ${films_(f.n)} de ${nom(f.x)}`);
+    g.append("path").attr("class", "arc flow").attr("d", d);
   }
-  // petits pays absents du fond de carte
-  const petits = new Set(fl.flatMap(f => [f.a,f.p]).filter(c => !st.geo.f.some(x => x.id===c)));
-  if (st.pays) petits.add(st.pays);
-  for (const c of petits) { const p = coords(c); if (!p || st.geo.f.some(x=>x.id===c)) continue;
-    g.append("circle").attr("class","dot").attr("cx",p[0]).attr("cy",p[1]).attr("r",4).style("cursor","pointer")
-      .on("click", () => choisir(c)).append("title").text(nom(c)); }
-  panneau(v, fl);
+  // pays sans forme sur la carte (petits territoires, États disparus) : cercles proportionnels
+  const r = d3.scaleSqrt().domain([0, max]).range([3, W < 520 ? 10 : 16]);
+  const petits = [...new Set([...val.keys(), st.pays].filter(c => c && !avecForme.has(c)))];
+  for (const c of petits) { const p = coords(c); if (!p) continue;
+    g.append("circle").attr("class", "dot" + (c === st.pays ? " sel" : "")).attr("cx", p[0]).attr("cy", p[1]).attr("r", r(val.get(c) || 0))
+      .on("mousemove", e => montrer(e, c, val.get(c))).on("mouseleave", () => tip.style.display = "none")
+      .on("click", () => choisir(c === st.pays ? "" : c)); }
+  panneau(C, L, fl);
 }
 function montrer(e, c, n){
   const r = $("fig").getBoundingClientRect();
   tip.textContent = nom(c) + (n ? " : " + films_(n) : "");
   tip.style.display = "block";
-  tip.style.left = Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth - 4) + "px";
+  tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth - 4)) + "px";
   tip.style.top = (e.clientY - r.top + 12) + "px";
 }
 
 /* ---------- panneau ---------- */
-function panneau(v, fl){
+function panneau(C, L, fl){
   const per = st.toutes ? "de 2000 à 2025" : "en " + st.annee;
   const kpi = $("kpi"), ol = $("classement");
-  if (!v) { kpi.innerHTML = ""; ol.innerHTML = ""; $("sideTitre").textContent = "En attente des données"; return; }
-  const totFilms = Object.values(v.att).reduce((s,o)=>s+o.n,0), totCopro = Object.values(v.att).reduce((s,o)=>s+o.c,0);
-  let titre, sous, items;
+  let titre, sous, items, kp;
   if (!st.pays) {
-    const out = new Map(); for (const f of v.flux) out.set(f.a,(out.get(f.a)||0)+f.n);
-    const top = [...out].sort((a,b)=>b[1]-a[1]);
-    titre = top.length ? `${nom(top[0][0])} coproduit le plus avec l’étranger ${per}` : "Aucun flux";
-    sous = `${fmt(totCopro)} films sur ${fmt(totFilms)} ont au moins un pays de production étranger. Cliquez un pays.`;
-    kpi.innerHTML = `<div><b>${fmt(totFilms)}</b><span>films rattachés</span></div><div><b>${fmt(Math.round(100*totCopro/(totFilms||1)))} %</b><span>avec un partenaire étranger</span></div>`;
-    $("sideTitre").textContent = "Pays qui coproduisent le plus à l’étranger";
-    items = top.slice(0,12).map(([c,n]) => ({c, n, lib:nom(c)}));
-  } else {
-    const o = v.att[st.pays] || {n:0,c:0};
-    const tot = fl.reduce((s,f)=>s+f.n,0), top = fl[0];
-    if (st.mode === "orig") {
-      titre = o.c ? `${nom(st.pays)} : ${fmt(o.c)} de ses ${fmt(o.n)} films ${per} ont un coproducteur étranger` : `${nom(st.pays)} : aucun film coproduit à l’étranger ${per}`;
-      sous = top ? `Premier partenaire : ${nom(top.p)} (${films_(top.n)}).` : "";
-      kpi.innerHTML = `<div><b>${fmt(o.n)}</b><span>films rattachés à ce pays</span></div><div><b>${fmt(Math.round(100*o.c/(o.n||1)))} %</b><span>avec un partenaire étranger</span></div>`;
-      $("sideTitre").textContent = "Ses pays partenaires";
-      items = fl.slice(0,15).map(f => ({c:f.p, n:f.n, lib:nom(f.p), a:st.pays, p:f.p}));
+    const i = st.vue === "prod" ? 3 : 2;
+    const top = Object.entries(C).filter(([, v]) => v[i]).sort((a, b) => b[1][i] - a[1][i]);
+    const t0 = top[0];
+    if (st.vue === "prod") {
+      titre = t0 ? `${nom(t0[0])} en tête des coproductions de films étrangers ${per}` : "Aucune coproduction";
+      sous = t0 ? `Pays producteur : ${nom(t0[0])}. ${films_(t0[1][3])} d'autres pays ont au moins une de ses sociétés de production. Choisissez un pays pour voir lesquels.` : "";
+      $("sideTitre").textContent = "Films étrangers coproduits, par pays producteur";
     } else {
-      titre = tot ? `${nom(st.pays)} a coproduit ${fmt(tot)} films venus d’autres pays ${per}` : `${nom(st.pays)} n’a coproduit aucun film étranger ${per}`;
-      sous = top ? `Surtout pour ${nom(top.a)} (${films_(top.n)}).` : "";
-      kpi.innerHTML = `<div><b>${fmt(tot)}</b><span>films étrangers coproduits ici</span></div><div><b>${fmt(o.n)}</b><span>films rattachés à ce pays</span></div>`;
-      $("sideTitre").textContent = "D’où viennent ces films";
-      items = fl.slice(0,15).map(f => ({c:f.a, n:f.n, lib:nom(f.a), a:f.a, p:st.pays}));
+      titre = t0 ? `${nom(t0[0])} en tête des films coproduits avec l'étranger ${per}` : "Aucune coproduction";
+      sous = t0 ? `Pays d'origine : ${nom(t0[0])}. ${films_(t0[1][2])} ont au moins un coproducteur étranger. Choisissez un pays pour voir lesquels.` : "";
+      $("sideTitre").textContent = "Films ayant un coproducteur étranger, par pays d'origine";
+    }
+    const nbF = Object.values(C).reduce((s, v) => s + v[0], 0);
+    kp = [[fmt(Object.values(C).filter(v => v[0] > 0).length), "pays d'origine représentés"], [fmt(L.reduce((s, l) => s + l.n, 0)), st.vue === "prod" ? "liens de coproduction (hors binationaux)" : "liens de coproduction"]];
+    items = top.slice(0, 15).map(([c, v]) => ({c, n: v[i], note: st.vue === "orig" ? pct(v[2], v[1]) : ""}));
+  } else {
+    const v = C[st.pays] || [0,0,0,0], top = fl[0];
+    if (st.vue === "prod") {
+      titre = `${nom(st.pays)} : ${films_(v[3])} étrangers coproduits ${per}`;
+      sous = top ? `Premier pays d'origine de ces films : ${nom(top.x)} (${films_(top.n)}). Un film peut avoir plusieurs pays d'origine.` : "Aucun film étranger coproduit sur cette période.";
+      kp = [[fmt(v[3]), "films étrangers coproduits"], [fmt(fl.length), "pays d'origine de ces films"]];
+      $("sideTitre").textContent = "Pays d'origine des films qu'il coproduit";
+      items = fl.slice(0, 20).map(l => ({c: l.x, n: l.n}));
+    } else {
+      titre = `${nom(st.pays)} : ${pct(v[2], v[1])} de ses films ont un coproducteur étranger ${per}`;
+      sous = `${fmt(v[2])} sur ${films_(v[1])} dont les pays de production sont connus.` + (top ? ` Premier coproducteur étranger : ${nom(top.y)} (${films_(top.n)}).` : "");
+      kp = [[pct(v[2], v[1]), "de ses films ont un coproducteur étranger"], [fmt(fl.length), "pays coproducteurs"]];
+      $("sideTitre").textContent = "Pays étrangers qui coproduisent ses films";
+      items = fl.slice(0, 20).map(l => ({c: l.y, n: l.n}));
     }
   }
   $("titre").textContent = titre; $("soustitre").textContent = sous;
-  const max = d3.max(items, i=>i.n) || 1;
-  ol.innerHTML = items.map(i => `<li><button data-c="${esc(i.c)}" data-a="${esc(i.a||"")}" data-p="${esc(i.p||"")}" aria-pressed="${i.c===st.partenaire}"><span>${esc(i.lib)}</span><span>${fmt(i.n)}</span><span class="bar"><i style="width:${(100*i.n/max).toFixed(1)}%"></i></span></button></li>`).join("");
-  const lang = Object.values(v.att).reduce((s,o)=>s+o.l,0);
-  $("films").innerHTML = st.partenaire ? $("films").innerHTML : `<p>${fmt(lang)} films rattachés par la langue originale, ${fmt(v.ecartes)} écartés (pays indéterminé).</p>`;
+  kpi.innerHTML = kp.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+  const max = d3.max(items, i => i.n) || 1;
+  ol.innerHTML = items.map(i => `<li><button data-c="${esc(i.c)}" aria-pressed="${i.c === st.partenaire}"><span>${esc(nom(i.c))}</span><span>${fmt(i.n)}${i.note ? ` <small style="color:var(--mute)">(${esc(i.note)})</small>` : ""}</span><span class="bar"><i style="width:${(100 * i.n / max).toFixed(1)}%"></i></span></button></li>`).join("");
+  listeFilms();
 }
+
+async function listeFilms(){
+  const box = $("films"), X = st.pays, P = st.partenaire;
+  if (!X) { box.innerHTML = ""; return; }
+  const garde = st.vue === "prod"
+    ? f => f[3].includes(X) && !f[2].includes(X) && (!P || f[2].includes(P))
+    : f => f[2].includes(X) && f[3].some(y => y !== X) && (!P || (f[3].includes(P) && P !== X));
+  const cle = [X, P, st.vue, st.toutes, st.annee].join("|");
+  box.dataset.cle = cle;
+  const lots = await Promise.all(annees().map(an => filmsAnnee(an).then(l => l.filter(garde).map(f => [...f, an]))));
+  if (box.dataset.cle !== cle) return;
+  const liste = lots.flat().sort((a, b) => (b[4] || 0) - (a[4] || 0));
+  const n = st.page * 25, vus = liste.slice(0, n);
+  const titre = st.vue === "prod"
+    ? `Coproducteur : ${nom(X)} · ${P ? "origine : " + nom(P) : "tous les films étrangers"}`
+    : `Origine : ${nom(X)} · ${P ? "coproducteur : " + nom(P) : "tous les coproducteurs étrangers"}`;
+  box.innerHTML = `<h3>${esc(titre)} (${films_(liste.length)})</h3><p>Du plus voté au moins voté sur IMDb.${P ? " Cliquez de nouveau sur le pays pour retirer le filtre." : " Cliquez un pays du classement pour filtrer."}</p>` +
+    "<ol>" + vus.map(([id, t, o, p, v, an]) => `<li><a href="https://www.themoviedb.org/movie/${Number(id) | 0}" target="_blank" rel="noopener">${esc(t)}</a> <span style="color:var(--mute)">(${esc(an)})</span><small>Origine : ${esc(o.map(nom).join(", "))} · Production : ${esc(p.map(nom).join(", "))}</small></li>`).join("") + "</ol>" +
+    (liste.length > n ? `<p><button class="btn" id="plus">Afficher 25 films de plus</button></p>` : "");
+  if ($("plus")) $("plus").onclick = () => { st.page++; listeFilms(); };
+}
+
 $("classement").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (!st.pays) { choisir(b.dataset.c); return; }
-  st.partenaire = b.dataset.c; dessiner(); films(b.dataset.a, b.dataset.p);
+  st.partenaire = st.partenaire === b.dataset.c ? "" : b.dataset.c; st.page = 1; dessiner();
 };
 
 /* ---------- contrôles ---------- */
-function choisir(c){ st.pays = c; st.partenaire = ""; $("films").innerHTML = ""; $("pays").value = c; dessiner(); }
-function seg(a, b, on){ $(a).setAttribute("aria-pressed", on); $(b).setAttribute("aria-pressed", !on); }
-$("m-orig").onclick = () => { st.mode="orig"; seg("m-orig","m-dest",true); st.partenaire=""; dessiner(); };
-$("m-dest").onclick = () => { st.mode="dest"; seg("m-orig","m-dest",false); st.partenaire=""; dessiner(); };
+function choisir(c){ st.pays = c; st.partenaire = ""; st.page = 1; $("pays").value = c; dessiner(); }
+function vue(v){ st.vue = v; st.partenaire = ""; st.page = 1; $("v-prod").setAttribute("aria-pressed", v === "prod"); $("v-orig").setAttribute("aria-pressed", v === "orig"); dessiner(); }
+$("v-prod").onclick = () => vue("prod");
+$("v-orig").onclick = () => vue("orig");
 $("pays").onchange = e => choisir(e.target.value);
-$("annee").oninput = e => { st.annee = +e.target.value; $("anneeTxt").textContent = st.annee; st.partenaire=""; dessiner(); };
-$("toutes").onchange = e => { st.toutes = e.target.checked; $("annee").disabled = st.toutes; st.partenaire=""; dessiner(); };
+$("annee").oninput = e => { st.annee = +e.target.value; $("anneeTxt").textContent = st.annee; st.partenaire = ""; st.page = 1; dessiner(); };
+$("toutes").onchange = e => { st.toutes = e.target.checked; $("annee").disabled = st.toutes; st.partenaire = ""; st.page = 1; dessiner(); };
 $("play").onclick = () => {
-  if (timer) { clearInterval(timer); timer=null; $("play").textContent="▶"; return; }
+  if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶"; return; }
   $("play").textContent = "❚❚"; $("toutes").checked = false; st.toutes = false; $("annee").disabled = false;
-  timer = setInterval(() => { st.annee = st.annee>=2025 ? 2000 : st.annee+1; $("annee").value = st.annee; $("anneeTxt").textContent = st.annee; dessiner(); }, 900);
+  timer = setInterval(() => { st.annee = st.annee >= 2025 ? 2000 : st.annee + 1; $("annee").value = st.annee; $("anneeTxt").textContent = st.annee; st.partenaire = ""; dessiner(); }, 1000);
 };
 const ro = new ResizeObserver(() => dessiner()); ro.observe($("fig"));
 
 /* ---------- démarrage ---------- */
-Promise.all([fetch("geo.json").then(r => r.json()), fetch("data/flux.json").then(r => r.ok ? r.json() : null).catch(() => null)]).then(([g, j]) => {
-  st.geo = g;
-  const codes = Object.keys(g.c).filter(c => g.n[c]).sort((a,b) => g.n[a].localeCompare(g.n[b], "fr"));
-  $("pays").insertAdjacentHTML("beforeend", codes.map(c => `<option value="${c}">${esc(g.n[c])}</option>`).join(""));
-  if (!j) { alerte("Les données ne sont pas encore là : lancez <code>python export_carte.py</code> puis publiez le dossier <code>docs/data</code>."); dessiner(); return; }
-  st.data = decoder(j); st.meta = j.meta || {};
-  const m = j.meta || {}, complet = !/\.tmdb$/.test(m.source || "");
+const lire = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+Promise.all([lire("geo.json"), lire("data/meta.json"), lire("data/pays.json"), lire("data/flux.json")]).then(([g, m, p, f]) => {
+  st.geo = g; avecForme = new Set(g.f.map(x => x.id));
+  if (!m || !p || !f) { alerte("Les données ne sont pas encore là : lancez <code>python export_carte.py</code> puis publiez le dossier <code>docs/data</code>."); dessiner(); return; }
+  st.meta = m; st.pays_ = p; st.flux = f;
+  const codes = [...new Set(Object.values(p).flatMap(Object.keys))].sort((a, b) => nom(a).localeCompare(nom(b), "fr"));
+  $("pays").insertAdjacentHTML("beforeend", codes.map(c => `<option value="${esc(c)}">${esc(nom(c))}</option>`).join(""));
+  const c = m.controle || {};
   $("fraicheur").textContent = `Données exportées le ${new Date(m.export).toLocaleDateString("fr-FR")}`;
-  $("bases").innerHTML = complet
-    ? `<b>Données.</b> Films sortis de 2000 à 2025 selon TMDB, longs métrages d’au moins une heure selon IMDb (${fmt(m.films_rattaches||0)} films rattachés à un pays).`
-    : `<b>Données.</b> Films sortis de 2000 à 2025 ayant au moins 50 votes sur TMDB (${fmt(m.films_rattaches||0)} films rattachés à un pays). Cette base n’a pas le pays d’origine : tout passe par la langue originale, ce qui avantage les États-Unis pour les films en anglais.`;
-  const an = Math.max(...Object.keys(st.data).map(Number));
-  st.annee = an; $("annee").value = an; $("anneeTxt").textContent = an;
+  $("m-perimetre").textContent = `${fmt(c.perimetre || 0)} films, dont ${fmt(c.indetermines || 0)} écartés faute de pays d'origine déterminable.`;
+  $("m-bi").textContent = `${fmt(c.films_binationaux_ou_plus || 0)} films ont plusieurs pays d'origine.`;
   dessiner();
 });
 }

@@ -1,59 +1,86 @@
-# Carte des flux de coproduction (version en ligne)
+# Qui coproduit les films de qui ?
 
-Carte interactive : pour chaque pays et chaque année de 2000 à 2025, quels pays coproduisent ses films (« le pays coproduit ailleurs ») et pour quels pays il coproduit (« le pays accueille »). Données TMDB et IMDb, projet final de la formation Data Analyst du Wagon.
+Carte interactive des coproductions internationales de films, de 2000 à 2025. Pour un pays, par exemple la France, la page répond à deux questions :
 
-La page est **statique** : elle lit des fichiers JSON exportés une fois depuis BigQuery. Aucune clé, aucun accès BigQuery n'est nécessaire pour la consulter.
+1. **Films étrangers qu'il coproduit** : les films d'autres pays dont au moins une société de production est française, regroupés par pays d'origine ;
+2. **Coproducteurs étrangers de ses films** : les pays étrangers qui ont produit ou coproduit un film d'origine française.
 
-## Données actuellement en ligne
+Chaque vue a la liste complète des films concernés, du plus voté au moins voté sur IMDb, avec un lien vers leur fiche TMDB.
 
-Base `tmdb` (films 2000-2025 ayant au moins 50 votes TMDB), exportée le 30/11/2026 : 24 673 films rattachés à un pays, 4 149 flux pays → pays. La liste de films n'est donnée que pour les 8 principaux flux de chaque année (3 films chacun). Les chiffres ont été contrôlés année par année contre BigQuery. La base complète (`tmdb_complet`, avec pays d'origine et listes de films pour tous les flux) remplacera ces données via `export_carte.py`.
+Page en ligne : https://arthurchup.github.io/carte-coproduction/
+
+La page est **statique** : elle lit des fichiers JSON exportés une fois depuis BigQuery. La consulter ne demande ni clé ni accès BigQuery.
 
 ## Contenu
 
 ```
-export_carte.py      exporte les données depuis BigQuery vers docs/data/
+export_carte.py      exporte les données depuis BigQuery vers docs/data/ (lecture seule)
 docs/index.html      la page
 docs/geo.json        le fond de carte (Natural Earth 110m, noms des pays en français)
-docs/data/           créé par export_carte.py : flux.json + films/<année>.json
+docs/data/           créé par export_carte.py : meta.json, pays.json, flux.json, films/<année>.json
 ```
 
-## Mise en ligne sur GitHub Pages
+## Mettre à jour les données
 
-1. **Exporter les données** (depuis ce dossier, avec `gcloud auth application-default login` déjà fait) :
-   ```
-   pip install google-cloud-bigquery
-   python export_carte.py                 # base complète tmdb_complet (par défaut)
-   python export_carte.py --source tmdb   # en attendant, base tmdb (>= 50 votes)
-   ```
-2. **Créer un dépôt GitHub public**, par exemple `carte-coproduction`, et y pousser ce dossier :
-   ```
-   git init && git add . && git commit -m "Carte des flux de coproduction"
-   git branch -M main
-   git remote add origin https://github.com/<votre-compte>/carte-coproduction.git
-   git push -u origin main
-   ```
-3. Sur GitHub : **Settings → Pages → Build and deployment → Deploy from a branch**, branche `main`, dossier `/docs`, puis **Save**.
-4. Après une ou deux minutes, la carte est en ligne à l'adresse `https://<votre-compte>.github.io/carte-coproduction/`.
+Depuis la racine du dépôt, avec `gcloud auth application-default login` déjà fait :
 
-Pour mettre à jour (par exemple quand la base complète est chargée) : relancer `python export_carte.py`, puis `git add docs/data && git commit -m "Mise à jour des données" && git push`.
+```
+pip install google-cloud-bigquery
+python export_carte.py
+git add docs/data
+git commit -m "Mise à jour des données"
+git push
+```
 
-Pour tester sur votre poste avant de publier : `cd docs && python -m http.server 8000`, puis ouvrir http://localhost:8000. Ouvrir directement le fichier `index.html` ne marche pas, car le navigateur bloque la lecture des fichiers JSON.
+Le script ne fait que **lire** BigQuery (`tmdb_complet.t_films`, `tmdb_complet.films_details`, `tmdb.pays_noms`). Il ne crée ni ne modifie aucune table. Tous les calculs sont faits en Python.
+
+Pour tester sur votre poste : `cd docs && python -m http.server 8000`, puis ouvrir http://localhost:8000. Ouvrir directement `index.html` ne marche pas, car le navigateur bloque alors la lecture des fichiers JSON.
 
 ## Méthode
 
-**Pays d'attache d'un film :**
-1. le pays d'origine TMDB s'il est unique ;
-2. s'il y en a plusieurs, celui qui correspond à la langue originale, sinon le premier ;
-3. sans pays d'origine, le pays de production qui correspond à la langue originale, sinon le seul pays de production ;
-4. sinon, le film est écarté.
+**Films retenus.** Longs métrages (fiche IMDb de type « film », au moins 60 minutes) sortis de 2000 à 2025, ayant au moins 10 votes IMDb.
 
-**Flux :** pays d'attache → chaque autre pays de production ou d'origine du film. Un pays de production TMDB est le pays d'une société de production : c'est un signe de coproduction, pas forcément le lieu de tournage.
+**Pays d'origine d'un film.**
+- On part des pays d'origine TMDB, repris d'IMDb.
+- On les limite à ceux qui sont aussi pays de production. Cela écarte les pays de tournage : *Source Code* était classé « Canada, États-Unis » ; il devient un film américain.
+- Sans pays d'origine, on prend l'unique pays de production. Sinon, le film est écarté (132 films sur 154 282).
 
-**Base `tmdb` (>= 50 votes) :** elle n'a pas le pays d'origine, donc tout passe par la langue, ce qui avantage les États-Unis pour les films en anglais. La base complète corrige ce biais.
+**Comptage entier.** On ne choisit jamais de pays « principal » : un film qui a plusieurs pays d'origine compte pour chacun d'eux. C'est la règle du comptage entier des copublications scientifiques entre pays. Elle évite un arbitrage impossible : chez TMDB, l'ordre des pays d'origine est tantôt celui d'IMDb (pays principal en premier), tantôt alphabétique (*Le Règne animal* : « BE, FR »). Un film franco-belge apparaît donc :
+- parmi les films français coproduits par la Belgique, et parmi les films belges coproduits par la France ;
+- mais pas parmi les « films étrangers » coproduits par la France ou par la Belgique.
 
-## Données et mentions
+**Producteur.** C'est le pays d'une société de production du film (pays de production TMDB). Le lien « Y coproduit un film de X » existe quand Y est pays de production d'un film d'origine X, et Y différent de X.
+
+**Unité.** Tous les chiffres sont des nombres de films distincts. La part de films ayant un coproducteur étranger est calculée sur les films dont les pays de production sont connus.
+
+**Nettoyage.**
+- Les codes inconnus sont écartés.
+- Les codes de langue pris pour des pays sont écartés (même règle que `scripts/pays.sql` du projet).
+- L'Irlande du Nord est comptée avec le Royaume-Uni.
+- Les États disparus (Yougoslavie, Serbie-et-Monténégro…) sont gardés tels quels, et placés sur la carte à l'emplacement de leur successeur.
+
+## Limites
+
+- **Le seuil de 10 votes IMDb garde moins de films récents.** On garde 72 % des longs métrages de 2000, mais 53 % de ceux de 2025, car les votes s'accumulent avec le temps. Pour comparer des années, mieux vaut regarder les parts que les nombres.
+- **Le même seuil sous-représente certains pays**, dont beaucoup de films n'ont pas de lien vers IMDb chez TMDB. On garde 33 % des longs métrages japonais, 40 % des chinois et 46 % des français et des coréens, contre 69 % des américains.
+- **Pays de production connus pour 83 % des films seulement.** Les autres ne peuvent pas avoir de coproducteur étranger connu.
+- **Une société de production n'est pas un financement.** Un pays peut figurer parmi les pays de production pour une part minime du film.
+
+## Totaux de contrôle (BigQuery, 01/12/2026)
+
+L'export doit retrouver ces valeurs (`docs/data/meta.json`, rubrique `controle`) :
+
+| Contrôle | Valeur |
+|---|---|
+| perimetre | 154 282 |
+| indetermines | 132 |
+| films_binationaux_ou_plus | 8 454 |
+| liens | 60 362 |
+| films_avec_au_moins_un_lien | 26 870 |
+| somme_ponderee_liens | 4 976 499 718 |
+
+## Mentions
 
 - This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Information courtesy of IMDb (https://www.imdb.com). Used with permission. Usage personnel et non commercial.
 - Fond de carte : Natural Earth (domaine public), via le paquet `world-atlas`.
-- Les fichiers publiés contiennent seulement des chiffres agrégés et, pour chaque flux, les titres et identifiants TMDB de 5 films au plus.
