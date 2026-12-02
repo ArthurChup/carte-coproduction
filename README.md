@@ -87,7 +87,9 @@ Valeurs vérifiées sur les tables du dataset `carte_coproduction`. L'export doi
 
 Page en ligne : https://arthurchup.github.io/carte-coproduction/premiers-roles/
 
-La page est un seul fichier : les données y sont intégrées. Elles viennent de `sql/premiers_roles.sql` (films à 10 votes IMDb ou plus). La méthode est décrite en bas de la page. Attention : cette page reprend le pays d'origine TMDB tel quel, sans la règle de la carte qui le limite aux pays de production.
+Un bouton « Mesure » passe du premier rôle à la réalisation : part des films réalisés ou coréalisés par au moins une femme (lien direct : `…/premiers-roles/#realisation`).
+
+Données « premier rôle » : intégrées au fichier, issues de `sql/premiers_roles.sql`. Données « réalisation » : `docs/premiers-roles/realisation.json`, produit par `python export_realisation.py` à partir de `sql/realisation.sql` (lancer d'abord la partie 1 de ce fichier dans BigQuery si `tmdb_complet` a été rechargée). Tant que ce fichier manque, le bouton « Réalisation » reste inactif. Films à 10 votes IMDb ou plus dans les deux cas. La méthode est décrite en bas de la page. Attention : cette page reprend le pays d'origine TMDB tel quel, sans la règle de la carte qui le limite aux pays de production.
 
 ## Mentions
 
